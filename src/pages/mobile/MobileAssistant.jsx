@@ -1,10 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/AuthContext';
+import { buildKnowledgeContext } from '../../lib/knowledgeContext';
 import { Sparkles, Send, Loader2, BookOpen, AlertCircle } from 'lucide-react';
 
-// Función para llamar a la IA con contexto de documentos
-async function askAssistant(question, docsContext, history) {
+// Función para llamar a la IA con contexto relevante de documentos (evita exceder límite de tokens)
+async function askAssistant(question, docs, history) {
+  const recentHistory = history.slice(-12);
+  const recentUserContext = recentHistory
+    .filter(m => m.role === 'user')
+    .slice(-2)
+    .map(m => m.content)
+    .join(' ');
+  const docsContext = buildKnowledgeContext(docs, `${question} ${recentUserContext}`, { maxChars: 40000 });
+
   const systemPrompt = `Eres un asistente de ayuda interna para colaboradores de Marathon Sports.
 Tu función es responder preguntas ÚNICAMENTE basándote en la siguiente base de conocimiento interna.
 Si la respuesta no está en los documentos, di claramente: "No encontré información sobre eso en los documentos disponibles."
@@ -16,7 +25,7 @@ ${docsContext}
 
   const messages = [
     { role: 'system', content: systemPrompt },
-    ...history.map(m => ({ role: m.role, content: m.content })),
+    ...recentHistory.map(m => ({ role: m.role, content: m.content })),
     { role: 'user', content: question }
   ];
 
@@ -50,7 +59,7 @@ ${docsContext}
 export default function MobileAssistant() {
   const { profile } = useAuth();
   const [hasDocs, setHasDocs] = useState(null);
-  const [docsContext, setDocsContext] = useState('');
+  const [docs, setDocs] = useState([]);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -78,9 +87,7 @@ export default function MobileAssistant() {
       return;
     }
     setHasDocs(true);
-    // Construir contexto concatenando todos los documentos
-    const context = data.map(d => `[Documento: ${d.title}]\n${d.content}`).join('\n\n---\n\n');
-    setDocsContext(context);
+    setDocs(data);
 
     setMessages([{
       role: 'assistant',
@@ -99,9 +106,10 @@ export default function MobileAssistant() {
     setIsTyping(true);
 
     try {
-      const reply = await askAssistant(userMsg, docsContext, messages);
+      const reply = await askAssistant(userMsg, docs, messages);
       setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
     } catch (err) {
+      console.error('Error en Asistente IA:', err);
       setMessages(prev => [...prev, { role: 'assistant', content: '⚠️ Error al consultar el asistente. Intenta de nuevo.' }]);
     }
     setIsTyping(false);

@@ -97,7 +97,7 @@ export default function SimulationsManagement() {
     setIsGenerating(true);
     setErrorObj(null);
     try {
-      const data = await generateSimulationScenario(ideaPrompt);
+      const data = await generateSimulationScenario(ideaPrompt, isSuperAdmin ? null : (profile?.brand_id || null));
       setGeneratedSim(data);
     } catch (err) {
       setErrorObj(err.message);

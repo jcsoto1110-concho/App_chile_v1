@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { supabase } from './supabase';
+import { buildKnowledgeContext } from './knowledgeContext';
 
 const apiKey = import.meta.env.VITE_OPENAI_API_KEY;
 const isDev = import.meta.env.DEV;
@@ -48,20 +49,22 @@ async function runPrompt(messages) {
     }
 }
 
-// Función auxiliar para obtener el contexto de "Pregúntame"
-async function getKnowledgeContext() {
-  const { data, error } = await supabase.from('knowledge_documents').select('title, content');
+// Función auxiliar para obtener el contexto relevante de "Pregúntame" sin exceder el límite de tokens
+async function getKnowledgeContext(queryText = '', brandId = null) {
+  let query = supabase.from('knowledge_documents').select('title, content');
+  if (brandId) {
+    query = query.eq('brand_id', brandId);
+  }
+  const { data, error } = await query;
   if (error || !data || data.length === 0) return "";
-  
-  let context = "INFORMACIÓN DE LA BASE DE CONOCIMIENTO DE LA EMPRESA:\n";
-  data.forEach(doc => {
-     context += `--- Documento: ${doc.title} ---\n${doc.content}\n\n`;
-  });
-  return context;
+
+  const relevant = buildKnowledgeContext(data, queryText, { maxChars: 36000 });
+  if (!relevant) return "";
+  return `INFORMACIÓN DE LA BASE DE CONOCIMIENTO DE LA EMPRESA:\n${relevant}`;
 }
 
-export async function generateSimulationScenario(idea) {
-  const knowledge = await getKnowledgeContext();
+export async function generateSimulationScenario(idea, brandId = null) {
+  const knowledge = await getKnowledgeContext(idea, brandId);
 
   const promptText = `
 Eres un creador experto de entrenamientos corporativos interactivos para colaboradores de una empresa.
@@ -89,7 +92,8 @@ Necesito que devuelvas la estructura de esta simulación estrictamente en el sig
 
 export async function respondAsCustomer(scenario, messageHistory, userMessage) {
   const criteriaList = Array.isArray(scenario.evaluation_criteria) ? scenario.evaluation_criteria.join(", ") : scenario.evaluation_criteria;
-  const knowledge = await getKnowledgeContext();
+  const queryText = [scenario.title, scenario.scenario_description, criteriaList, userMessage].filter(Boolean).join(' ');
+  const knowledge = await getKnowledgeContext(queryText, scenario.brand_id || null);
 
   const systemPrompt = `
 Eres un Coach, Guía o Instructor experto interactuando en un entrenamiento práctico paso a paso con un colaborador de la empresa.
@@ -118,7 +122,8 @@ Formato esperado:
     { role: "system", content: systemPrompt }
   ];
 
-  for (const msg of messageHistory) {
+  const recentHistory = messageHistory.slice(-20);
+  for (const msg of recentHistory) {
       if (msg.sender === 'bot') {
           messages.push({ role: "assistant", content: msg.text });
       } else if (msg.sender === 'user') {
