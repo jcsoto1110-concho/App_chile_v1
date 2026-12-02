@@ -27,8 +27,36 @@ export default async function handler(req, res) {
     try { body = JSON.parse(body); } catch(e) {}
   }
 
-  if (!body || !body.messages) {
+  if (!body || !Array.isArray(body.messages)) {
     return res.status(400).json({ error: 'Body inválido: falta campo messages.' });
+  }
+
+  // Protección en servidor: garantizar que nunca se supere el límite de 128k tokens de OpenAI
+  // incluso si un navegador tiene caché de una versión anterior del frontend.
+  const MAX_TOTAL_CHARS = 70000;
+  const totalChars = body.messages.reduce(
+    (sum, m) => sum + (typeof m?.content === 'string' ? m.content.length : 0),
+    0
+  );
+
+  if (totalChars > MAX_TOTAL_CHARS) {
+    const maxPerMsg = Math.max(8000, Math.floor(MAX_TOTAL_CHARS / Math.max(1, body.messages.length)));
+    body = {
+      ...body,
+      messages: body.messages.map((m) => {
+        if (typeof m?.content !== 'string' || m.content.length <= maxPerMsg) return m;
+        // Conservar inicio (contexto) y final (instrucciones / formato JSON)
+        const tailKeep = Math.min(4000, Math.floor(maxPerMsg * 0.2));
+        const headKeep = Math.max(2000, maxPerMsg - tailKeep - 80);
+        return {
+          ...m,
+          content:
+            m.content.slice(0, headKeep) +
+            '\n\n[...contenido recortado automáticamente para respetar el límite de tokens...]\n\n' +
+            m.content.slice(-tailKeep)
+        };
+      })
+    };
   }
 
   try {
