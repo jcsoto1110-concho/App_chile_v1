@@ -1,23 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/AuthContext';
-import { buildKnowledgeContext } from '../../lib/knowledgeContext';
+import { buildKnowledgeContext, buildAssistantSearchQuery } from '../../lib/knowledgeContext';
 import { Sparkles, Send, Loader2, BookOpen, AlertCircle } from 'lucide-react';
 
 // Función para llamar a la IA con contexto relevante de documentos (evita exceder límite de tokens)
 async function askAssistant(question, docs, history) {
   const recentHistory = history.slice(-12);
-  const recentUserContext = recentHistory
-    .filter(m => m.role === 'user')
-    .slice(-2)
-    .map(m => m.content)
-    .join(' ');
-  const docsContext = buildKnowledgeContext(docs, `${question} ${recentUserContext}`, { maxChars: 40000 });
+  const searchQuery = buildAssistantSearchQuery(question, recentHistory);
+  const docsContext = buildKnowledgeContext(docs, searchQuery, { maxChars: 85000 });
 
   const systemPrompt = `Eres un asistente de ayuda interna para colaboradores de Marathon Sports.
-Tu función es responder preguntas ÚNICAMENTE basándote en la siguiente base de conocimiento interna.
-Si la respuesta no está en los documentos, di claramente: "No encontré información sobre eso en los documentos disponibles."
-No inventes información. Sé conciso, claro y útil.
+Tu función es responder preguntas basándote en la base de conocimiento interna proporcionada abajo.
+
+Reglas importantes:
+1. Interpreta la intención real de la pregunta de forma natural: entiende sinónimos, formas coloquiales o preguntas indirectas aunque el colaborador no use las palabras exactas del documento (por ejemplo: "proceso de bodega" corresponde a almacenamiento/recepción/manejo de mercadería en bodega; "licencia por maternidad" corresponde a permisos de maternidad, prenatal, postnatal o licencias laborales).
+2. Si existe información relacionada o parcial en los fragmentos entregados, respóndela de forma clara, ordenada y práctica, sintetizando los puntos clave sin exigir coincidencia literal.
+3. No inventes políticas, montos ni plazos que no estén respaldados por los documentos.
+4. Solo responde "No encontré información sobre eso en los documentos disponibles." cuando realmente no haya ningún dato relacionado en los fragmentos; si ves un documento relacionado en la lista de títulos, menciónalo brevemente para orientar al colaborador.
+5. Responde en español claro, directo y fácil de leer en celular (usa guiones o listas numeradas, sin usar asteriscos de Markdown como **).
 
 --- BASE DE CONOCIMIENTO ---
 ${docsContext}

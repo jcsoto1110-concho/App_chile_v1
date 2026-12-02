@@ -33,7 +33,7 @@ export default async function handler(req, res) {
 
   // Protección en servidor: garantizar que nunca se supere el límite de 128k tokens de OpenAI
   // incluso si un navegador tiene caché de una versión anterior del frontend.
-  const MAX_TOTAL_CHARS = 70000;
+  const MAX_TOTAL_CHARS = 140000;
   const totalChars = body.messages.reduce(
     (sum, m) => sum + (typeof m?.content === 'string' ? m.content.length : 0),
     0

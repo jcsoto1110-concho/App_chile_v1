@@ -58,7 +58,7 @@ async function getKnowledgeContext(queryText = '', brandId = null) {
   const { data, error } = await query;
   if (error || !data || data.length === 0) return "";
 
-  const relevant = buildKnowledgeContext(data, queryText, { maxChars: 36000 });
+  const relevant = buildKnowledgeContext(data, queryText, { maxChars: 60000 });
   if (!relevant) return "";
   return `INFORMACIÓN DE LA BASE DE CONOCIMIENTO DE LA EMPRESA:\n${relevant}`;
 }
