@@ -8,7 +8,7 @@ async function extractTextFromFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     const fileName = file.name.toLowerCase();
-    
+
     if (file.type === 'application/pdf' || fileName.endsWith('.pdf')) {
       reader.onerror = () => reject(new Error('Error al leer el archivo PDF'));
       reader.onload = async (e) => {
@@ -63,7 +63,7 @@ async function extractTextFromFile(file) {
               document.head.appendChild(script);
             });
           }
-          
+
           const arrayBuffer = e.target.result;
           const result = await window.mammoth.extractRawText({ arrayBuffer });
           resolve(result.value.trim());
@@ -75,7 +75,7 @@ async function extractTextFromFile(file) {
     } else {
       // TXT, MD, CSV, etc. Aseguramos que sea texto
       if (!fileName.match(/\.(txt|md|csv)$/)) {
-         return reject(new Error('Formato no soportado. Usa PDF, DOCX, o TXT.'));
+        return reject(new Error('Formato no soportado. Usa PDF, DOCX, o TXT.'));
       }
       reader.onload = (e) => resolve(e.target.result);
       reader.onerror = () => reject(new Error('Error al leer el archivo de texto'));
@@ -241,14 +241,13 @@ export default function PreguntameManagement() {
               padding: '12px 16px',
               borderRadius: '12px',
               fontSize: '0.9rem',
-              fontWeight: 500,
-              background: uploadStatus.type === 'success' ? 'rgba(16,185,129,0.12)' :
-                          uploadStatus.type === 'error'   ? 'rgba(204,0,0,0.1)' :
-                                                           'rgba(0,72,130,0.08)',
-              color: uploadStatus.type === 'success' ? '#047857' :
-                     uploadStatus.type === 'error'   ? 'var(--accent-danger)' :
-                                                      'var(--accent-primary)',
-              border: `1px solid ${uploadStatus.type === 'success' ? 'rgba(16,185,129,0.3)' : uploadStatus.type === 'error' ? 'rgba(204,0,0,0.25)' : 'rgba(0,72,130,0.2)'}`
+              background: uploadStatus.type === 'success' ? 'rgba(0,255,100,0.1)' :
+                uploadStatus.type === 'error' ? 'rgba(255,0,85,0.1)' :
+                  'rgba(0,240,255,0.1)',
+              color: uploadStatus.type === 'success' ? '#00ff64' :
+                uploadStatus.type === 'error' ? 'var(--accent-danger)' :
+                  'var(--accent-primary)',
+              border: `1px solid ${uploadStatus.type === 'success' ? 'rgba(0,255,100,0.2)' : uploadStatus.type === 'error' ? 'rgba(255,0,85,0.2)' : 'rgba(0,240,255,0.2)'}`
             }}>
               {uploadStatus.msg}
             </div>

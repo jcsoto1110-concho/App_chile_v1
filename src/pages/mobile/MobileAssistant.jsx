@@ -24,6 +24,7 @@ ${docsContext}
   const apiKey = import.meta.env.VITE_OPENAI_API_KEY;
 
   if (isDev) {
+    if (!apiKey) throw new Error('Falta configurar VITE_OPENAI_API_KEY en .env');
     const { default: OpenAI } = await import('openai');
     const openai = new OpenAI({ apiKey, dangerouslyAllowBrowser: true });
     const res = await openai.chat.completions.create({
@@ -39,6 +40,9 @@ ${docsContext}
       body: JSON.stringify({ model: 'gpt-4o-mini', messages, temperature: 0.3 })
     });
     const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || `Error HTTP ${res.status}`);
+    }
     return data.choices[0].message.content;
   }
 }
