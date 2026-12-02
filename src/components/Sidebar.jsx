@@ -20,7 +20,7 @@ export default function Sidebar() {
        <div style={{ marginBottom: '40px', padding: '0 12px' }}>
          <h2 style={{ margin: 0, fontSize: '1.5rem', display: 'flex', alignItems: 'center', gap: '8px', color: '#fff', fontWeight: 800 }}>
            <Target />
-           SmartCoach
+           CoachRetail
          </h2>
          <div style={{ marginTop: '16px', display: 'inline-block', background: '#fff', padding: '4px', borderRadius: '4px' }}>
             <img 

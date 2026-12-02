@@ -60,7 +60,7 @@ export default function Login() {
             <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '64px', height: '64px', borderRadius: '20px', background: 'rgba(0, 240, 255, 0.1)', marginBottom: '16px' }}>
               <Activity size={32} color="var(--accent-primary)" />
             </div>
-            <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>Coach <span className="text-gradient">Retail</span></h1>
+            <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>Coach<span className="text-gradient">Retail</span></h1>
             <p className="text-muted">Panel de Administración</p>
           </div>
 
