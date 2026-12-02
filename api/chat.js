@@ -14,7 +14,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Solo se admite POST' });
   }
 
-  const apiKey = process.env.VITE_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  const rawKey = process.env.VITE_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  const apiKey = rawKey ? rawKey.trim().replace(/^["']|["']$/g, '') : '';
 
   if (!apiKey) {
      return res.status(500).json({ error: 'La API Key VITE_OPENAI_API_KEY no existe en el Servidor de Vercel.' });
