@@ -10,6 +10,7 @@ async function extractTextFromFile(file) {
     const fileName = file.name.toLowerCase();
     
     if (file.type === 'application/pdf' || fileName.endsWith('.pdf')) {
+      reader.onerror = () => reject(new Error('Error al leer el archivo PDF'));
       reader.onload = async (e) => {
         try {
           // Cargar PDF.js desde CDN si no está disponible
@@ -18,13 +19,20 @@ async function extractTextFromFile(file) {
               const script = document.createElement('script');
               script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
               script.onload = () => {
+                if (!window.pdfjsLib) {
+                  rej(new Error('PDF.js no se inicializó correctamente.'));
+                  return;
+                }
                 window.pdfjsLib.GlobalWorkerOptions.workerSrc =
                   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
                 res();
               };
-              script.onerror = rej;
+              script.onerror = () => rej(new Error('No se pudo cargar el lector de PDF (PDF.js). Verifica tu conexión a internet.'));
               document.head.appendChild(script);
             });
+          } else if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+              'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
           }
 
           const typedArray = new Uint8Array(e.target.result);
@@ -37,11 +45,12 @@ async function extractTextFromFile(file) {
           }
           resolve(fullText.trim());
         } catch (err) {
-          reject(new Error('Error al leer PDF: ' + err.message));
+          reject(new Error('Error al leer PDF: ' + (err?.message || 'Error desconocido')));
         }
       };
       reader.readAsArrayBuffer(file);
     } else if (fileName.endsWith('.docx')) {
+      reader.onerror = () => reject(new Error('Error al leer el archivo DOCX'));
       reader.onload = async (e) => {
         try {
           // Cargar Mammoth.js desde CDN si no está disponible
@@ -50,7 +59,7 @@ async function extractTextFromFile(file) {
               const script = document.createElement('script');
               script.src = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
               script.onload = res;
-              script.onerror = rej;
+              script.onerror = () => rej(new Error('No se pudo cargar el lector de DOCX (Mammoth.js). Verifica tu conexión a internet.'));
               document.head.appendChild(script);
             });
           }
@@ -59,7 +68,7 @@ async function extractTextFromFile(file) {
           const result = await window.mammoth.extractRawText({ arrayBuffer });
           resolve(result.value.trim());
         } catch (err) {
-          reject(new Error('Error al leer DOCX: ' + err.message));
+          reject(new Error('Error al leer DOCX: ' + (err?.message || 'Error desconocido')));
         }
       };
       reader.readAsArrayBuffer(file);
@@ -101,9 +110,17 @@ export default function PreguntameManagement() {
   }
 
   async function handleUpload() {
-    if (!selectedFile || !title.trim()) {
-      setUploadStatus({ type: 'error', msg: 'Completa el título y selecciona un archivo.' });
+    if (!selectedFile) {
+      setUploadStatus({ type: 'error', msg: 'Selecciona un archivo (PDF, DOCX o TXT) antes de cargar.' });
       return;
+    }
+    const finalTitle = title.trim() || selectedFile.name.replace(/\.[^/.]+$/, '');
+    if (!finalTitle) {
+      setUploadStatus({ type: 'error', msg: 'Completa el nombre del documento.' });
+      return;
+    }
+    if (!title.trim()) {
+      setTitle(finalTitle);
     }
     setUploading(true);
     setUploadStatus(null);
@@ -119,23 +136,23 @@ export default function PreguntameManagement() {
       const targetBrandId = profile?.brand_id || null;
       const targetCountry = profile?.brands?.country || profile?.country || 'Chile';
       const { error } = await supabase.from('knowledge_documents').insert({
-        title: title.trim(),
+        title: finalTitle,
         original_filename: selectedFile.name,
         content: extractedText,
-        uploaded_by: profile.id,
+        uploaded_by: profile?.id || null,
         brand_id: targetBrandId,
         country: targetCountry
       });
 
       if (error) throw new Error(error.message);
 
-      setUploadStatus({ type: 'success', msg: `✅ "${title}" cargado exitosamente. ${extractedText.length.toLocaleString()} caracteres indexados.` });
+      setUploadStatus({ type: 'success', msg: `✅ "${finalTitle}" cargado exitosamente. ${extractedText.length.toLocaleString()} caracteres indexados.` });
       setTitle('');
       setSelectedFile(null);
       if (fileRef.current) fileRef.current.value = '';
       fetchDocs();
     } catch (err) {
-      setUploadStatus({ type: 'error', msg: '❌ Error: ' + err.message });
+      setUploadStatus({ type: 'error', msg: '❌ Error: ' + (err?.message || 'Ocurrió un error al cargar el documento.') });
     }
     setUploading(false);
   }
@@ -208,7 +225,14 @@ export default function PreguntameManagement() {
               type="file"
               accept=".pdf,.txt,.md,.docx"
               style={{ display: 'none' }}
-              onChange={e => setSelectedFile(e.target.files[0] || null)}
+              onChange={e => {
+                const file = e.target.files?.[0] || null;
+                setSelectedFile(file);
+                setUploadStatus(null);
+                if (file && !title.trim()) {
+                  setTitle(file.name.replace(/\.[^/.]+$/, ''));
+                }
+              }}
             />
           </div>
 
@@ -217,21 +241,23 @@ export default function PreguntameManagement() {
               padding: '12px 16px',
               borderRadius: '12px',
               fontSize: '0.9rem',
-              background: uploadStatus.type === 'success' ? 'rgba(0,255,100,0.1)' :
-                          uploadStatus.type === 'error'   ? 'rgba(255,0,85,0.1)' :
-                                                           'rgba(0,240,255,0.1)',
-              color: uploadStatus.type === 'success' ? '#00ff64' :
+              fontWeight: 500,
+              background: uploadStatus.type === 'success' ? 'rgba(16,185,129,0.12)' :
+                          uploadStatus.type === 'error'   ? 'rgba(204,0,0,0.1)' :
+                                                           'rgba(0,72,130,0.08)',
+              color: uploadStatus.type === 'success' ? '#047857' :
                      uploadStatus.type === 'error'   ? 'var(--accent-danger)' :
                                                       'var(--accent-primary)',
-              border: `1px solid ${uploadStatus.type === 'success' ? 'rgba(0,255,100,0.2)' : uploadStatus.type === 'error' ? 'rgba(255,0,85,0.2)' : 'rgba(0,240,255,0.2)'}`
+              border: `1px solid ${uploadStatus.type === 'success' ? 'rgba(16,185,129,0.3)' : uploadStatus.type === 'error' ? 'rgba(204,0,0,0.25)' : 'rgba(0,72,130,0.2)'}`
             }}>
               {uploadStatus.msg}
             </div>
           )}
 
           <button
+            type="button"
             onClick={handleUpload}
-            disabled={uploading || !selectedFile || !title.trim()}
+            disabled={uploading}
             className="btn-primary"
             style={{ justifyContent: 'center', gap: '10px', height: '52px', fontSize: '1rem' }}
           >
